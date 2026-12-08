@@ -30,7 +30,7 @@ console.log('🔍 [DEBUG] FRONTEND_PATH:', FRONTEND_PATH, '| Existe:', frontendE
 
   const allowedOrigins = [
   'https://unibackend-production-8e63e137.up.railway.app',
-  'https://unifrontend-production-d3a30d9c.up.railway.app/',
+  'https://unifrontend-production-d3a30d9c.up.railway.app',
   'http://localhost:3000',
   'http://localhost:8080',
   'http://localhost:8081',
