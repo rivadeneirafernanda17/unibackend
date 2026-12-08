@@ -38,15 +38,7 @@ console.log('🔍 [DEBUG] FRONTEND_PATH:', FRONTEND_PATH, '| Existe:', frontendE
 ];
 
 app.use(cors({
-  origin: function (origin, callback) {
-    const normalizedOrigin = origin ? origin.replace(/\/$/, '') : origin;
-    const isRailway = normalizedOrigin && normalizedOrigin.endsWith('.up.railway.app');
-    if (!origin || allowedOrigins.includes(normalizedOrigin) || isRailway) {
-      return callback(null, true);
-    }
-    console.warn('CORS bloqueado para origin:', origin);
-    return callback(null, false);
-  },
+  origin: true,
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept']
