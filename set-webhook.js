@@ -2,7 +2,7 @@ require('dotenv').config();
 const TelegramBot = require('node-telegram-bot-api');
 
 const TELEGRAM_TOKEN = process.env.TELEGRAM_TOKEN;
-const API_BASE_URL = process.env.API_BASE_URL || 'https://unibackend-production-a0f8.up.railway.app';
+const API_BASE_URL = process.env.API_BASE_URL || 'https://unibackend-production-8e63e137.up.railway.app';
 
 if (!TELEGRAM_TOKEN) {
   console.error('❌ Falta TELEGRAM_TOKEN en .env');
