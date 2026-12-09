@@ -1233,7 +1233,7 @@ const appChat = async (req, res) => {
 
     // ── Asistente guiado para crear evento ──
     const senderKey = String(sender || 'invitado');
-    const guia = await procesarCrearGuiado(senderKey, message, opts = {});
+    const guia = await procesarCrearGuiado(senderKey, message, {});
     if (guia) {
       return res.json({ reply: guia.reply, eventId: eventId || null, abrirFormulario: guia.abrirFormulario || null });
     }
@@ -2346,6 +2346,21 @@ Si quieres volver a vincular tu cuenta, envía tu email institucional.`;
       eventosContexto += `📊 **RESUMEN:** ✅ ${stats.aprobados} | ⏳ ${stats.pendientes} | ❌ ${stats.rechazados}\n`;
 eventosContexto += `👤 **Usuario:** ${usuario.nombre} ${usuario.apellidopat || ''} (${usuario.email})\n`;
       eventosContexto += `🎭 **Rol:** ${usuario.role || 'usuario'}`;
+    }
+
+    // ── Flujo guiado de creación (continúa conversación iniciada con /crear) ──
+    const senderKeyTg = 'tg:' + chatId;
+    if (sesionesCrearApp.has(senderKeyTg) || /^(cancelar|cancela|cancel|salir|detener|parar)\b/i.test(text.trim())) {
+      if (!usuario) {
+        await axios.post(`${TELEGRAM_API}/sendMessage`, { chat_id: chatId, text: '❌ Tu cuenta no está vinculada. Envía tu email institucional para vincularla.' });
+        return res.status(200).send('OK');
+      }
+      const guia = await procesarCrearGuiado(senderKeyTg, text, { crearDirecto: true, models, usuarioId: usuario.idusuario });
+      if (guia) {
+        const out = guia.reply + (guia.abrirFormulario ? `\n\n📲 Completa los detalles desde la app:\n${guia.abrirFormulario}` : '');
+        await axios.post(`${TELEGRAM_API}/sendMessage`, { chat_id: chatId, text: out, parse_mode: 'Markdown' });
+        return res.status(200).send('OK');
+      }
     }
 
     // ── Intención de crear evento por Telegram ──

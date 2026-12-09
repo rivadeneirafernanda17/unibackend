@@ -10,11 +10,6 @@ const { GoogleGenerativeAI } = require('@google/generative-ai');
 const PORT = process.env.PORT || 3001;
 const {iniciarRecordatorios} = require('./services/recordatorios.js');
 const { iniciarCronJobs } = require('./utils/cronJobs.js');
-// DESACTIVADO: config/bot.js inicia un bot con polling:true que causa
-// ETELEGRAM 409 "terminated by other getUpdates request" cuando Railway
-// corre más de una instancia. El envío de notificaciones usa el botController
-// (axios directo a la API de Telegram), así que este require no es necesario.
-// require('./config/bot.js');
 
 console.log('🔍 [DEBUG] DB_USER:', process.env.DB_USER ? '***' : 'undefined');
 console.log('🔍 [DEBUG] DB_HOST:', process.env.DB_HOST);
@@ -90,8 +85,6 @@ if (frontendExists) {
 } else {
   app.get('/', (req, res) => res.json({ status: '✅ API online', servidor: 'Railway' }));
 }
-const { telegramWebhook } = require('./controllers/botController.js');
-app.post('/api/chat/telegram', telegramWebhook);
 const startServer = async () => {
   try {
     const { initModels } = require('./models/index.js');
@@ -153,11 +146,21 @@ const startServer = async () => {
     });
     await iniciarCronJobs(); 
     iniciarRecordatorios();
-    
-    const { startTelegramBot } = require('./bot.js');
-    await startTelegramBot();
-    
-    console.log('🤖 Servicios de notificaciones iniciados');
+
+    const TELEGRAM_TOKEN = process.env.TELEGRAM_TOKEN;
+    const API_BASE_URL = process.env.API_BASE_URL || 'https://unibackend-production-8e63e137.up.railway.app';
+    if (TELEGRAM_TOKEN) {
+      try {
+        const axios = require('axios');
+        await axios.get('https://api.telegram.org/bot' + TELEGRAM_TOKEN + '/deleteWebhook?drop_pending_updates=true');
+        await axios.get('https://api.telegram.org/bot' + TELEGRAM_TOKEN + '/setWebhook?url=' + encodeURIComponent(API_BASE_URL + '/bot/telegram/webhook'));
+        console.log('Telegram webhook configurado');
+      } catch (e) {
+        console.warn('No se pudo configurar webhook Telegram:', e.message);
+      }
+    }
+
+    console.log('Servicios de notificaciones iniciados');
   } catch (err) {
     console.error('❌ Error crítico al iniciar:', err);
     if (err.name === 'SequelizeConnectionError') {
