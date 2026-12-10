@@ -25,11 +25,18 @@ cron.schedule('0 8 * * *', async () => {
   }
 });
 
+const DIAS_GRACIA_INFORME = 3;
+
+const normalizarHora = (h) => {
+  const m = String(h || '').match(/(\d{1,2}):(\d{2})/);
+  return m ? `${m[1].padStart(2, '0')}:${m[2]}` : null;
+};
+
 const marcarEventosVencidos = async () => {
-  console.log('🔄 [CRON] Iniciando revisión...');
-  
+  console.log('🔄 [CRON] Iniciando revisión de eventos ejecutados...');
+
   try {
-    const { Evento } = getModels();
+    const { Evento, InformeEvento } = getModels();
     const sequelize = getModels().sequelize;
 
     // Horario local de la app (La Paz, UTC-4, sin horario de verano). Las fechas/horas
@@ -40,57 +47,87 @@ const marcarEventosVencidos = async () => {
     const hoyLocal = ahoraLocal.toISOString().slice(0, 10);   // YYYY-MM-DD
     const horaLocal = ahoraLocal.toISOString().slice(11, 16); // HH:mm
 
-    // 🕓 PERIODO DE GRACIA: el evento solo se marca 'vencido' cuando pasaron
-    // 3 días desde la fecha del evento, para permitir elaborar el informe.
-    const haceTresDias = new Date(ahoraLocal.getTime() - 3 * 24 * 60 * 60 * 1000);
-    const fechaTope = haceTresDias.toISOString().slice(0, 10); // YYYY-MM-DD
-    console.log('📅 Hoy (local UTC-4):', hoyLocal, horaLocal, '| Vence desde fecha <', fechaTope);
+    // 🕓 PERIODO DE GRACIA para subir el informe. Pasado este plazo, un evento
+    // ejecutado SIN informe finalizado pasa a 'vencido' (informe atrasado).
+    const haceGracia = new Date(ahoraLocal.getTime() - DIAS_GRACIA_INFORME * 24 * 60 * 60 * 1000);
+    const fechaTope = haceGracia.toISOString().slice(0, 10); // YYYY-MM-DD
+    console.log('📅 Hoy (local UTC-4):', hoyLocal, horaLocal, '| Gracia desde fecha <', fechaTope);
 
-    // Candidatos: aprobados/activos cuya fecha ya pasó (o pasó hace hasta 3 días)
+    const eventoYaTermino = (e) => {
+      const fechaEv = String(e.fechaevento || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaEv)) return false;
+      if (fechaEv < hoyLocal) return true;
+      if (fechaEv > hoyLocal) return false;
+      const horaEv = normalizarHora(e.horaevento);
+      if (!horaEv) return true; // mismo día sin hora: se considera terminado
+      return horaEv <= horaLocal;
+    };
+
+    const pasoLaGracia = (e) => {
+      const fechaEv = String(e.fechaevento || '').slice(0, 10);
+      if (fechaEv < fechaTope) return true;
+      if (fechaEv > fechaTope) return false;
+      const horaEv = normalizarHora(e.horaevento);
+      return !horaEv || horaEv <= horaLocal;
+    };
+
+    // Candidatos: eventos que ya debieron ejecutarse y aún no están en estado terminal
     const candidatos = await Evento.findAll({
       where: {
         [Op.and]: [
           sequelize.where(sequelize.fn('LEFT', sequelize.col('fechaevento'), 10), Op.lte, hoyLocal),
-          { estado: { [Op.in]: ['aprobado', 'activo'] } }
+          { estado: { [Op.in]: ['aprobado', 'activo', 'completado'] } }
         ]
       }
     });
 
-    const porVencer = [];
-    candidatos.forEach(e => {
-      const fechaEv = String(e.fechaevento || '').slice(0, 10);
-      if (fechaEv < fechaTope) {
-        porVencer.push(e);
-      } else if (fechaEv === fechaTope) {
-        // El evento terminó hace exactamente 3 días: vence solo si su hora ya pasó
-        const horaEv = String(e.horaevento || '').slice(0, 5);
-        const esHoraValida = /^\d{2}:\d{2}$/.test(horaEv);
-        if (esHoraValida && horaEv < horaLocal) porVencer.push(e);
+    const terminados = candidatos.filter(eventoYaTermino);
+
+    // Informes ya finalizados: esos eventos no deben marcarse como 'vencido'
+    const idsTerminados = terminados.map(e => e.idevento);
+    const informesFinalizados = idsTerminados.length
+      ? await InformeEvento.findAll({
+          where: { idevento: { [Op.in]: idsTerminados }, estado: 'finalizado' },
+          attributes: ['idevento']
+        })
+      : [];
+    const setInformeFinalizado = new Set(informesFinalizados.map(i => Number(i.idevento)));
+
+    const aCompletar = []; // evento ejecutado, dentro del plazo para subir informe
+    const aVencer = [];    // evento ejecutado, sin informe y ya pasó la gracia
+    const aFinalizar = []; // evento ejecutado con informe finalizado (normaliza estado)
+
+    terminados.forEach(e => {
+      if (setInformeFinalizado.has(Number(e.idevento))) {
+        if (e.estado !== 'finalizado') aFinalizar.push(e.idevento);
+        return;
+      }
+      if (pasoLaGracia(e)) {
+        aVencer.push(e.idevento);
+      } else {
+        aCompletar.push(e.idevento);
       }
     });
 
-    console.log(`📋 Candidatos: ${candidatos.length} | A vencer: ${porVencer.length}`);
-    porVencer.forEach(e => {
-      console.log(`   - ID:${e.idevento} | ${e.nombreevento} | Fecha:${e.fechaevento} | Hora:${e.horaevento} | Estado:${e.estado}`);
-    });
+    console.log(`📋 Terminados: ${terminados.length} | Completar: ${aCompletar.length} | Vencidos: ${aVencer.length} | Finalizados: ${aFinalizar.length}`);
 
-    if (porVencer.length === 0) {
-      console.log('✅ No hay eventos para actualizar');
-      return;
-    }
+    const aplicar = async (ids, estado) => {
+      if (ids.length === 0) return 0;
+      const [cantidad] = await Evento.update(
+        { estado },
+        { where: {
+            idevento: { [Op.in]: ids },
+            estado: { [Op.in]: ['aprobado', 'activo', 'completado'] }
+        }}
+      );
+      return cantidad;
+    };
 
-    // Actualizar
-    console.log('🔄 Ejecutando UPDATE...');
-    const idsPorVencer = porVencer.map(e => e.idevento);
-    const [cantidad] = await Evento.update(
-      { estado: 'vencido' },
-      { where: {
-          idevento: { [Op.in]: idsPorVencer },
-          estado: { [Op.in]: ['aprobado', 'activo'] }
-      }}
-    );
+    const completados = await aplicar(aCompletar, 'completado');
+    const vencidos = await aplicar(aVencer, 'vencido');
+    const finalizados = await aplicar(aFinalizar, 'finalizado');
 
-    console.log(`✅ UPDATE completado. Filas afectadas: ${cantidad}`);
+    console.log(`✅ Actualizados → completado: ${completados} | vencido: ${vencidos} | finalizado: ${finalizados}`);
 
     // Verificar que se guardó
     const verificacion = await Evento.count({
@@ -132,7 +169,7 @@ const iniciarCronJobs = async () => {
   await marcarEventosVencidos();
   
   cron.schedule('*/30 * * * *', () => {
-    // Cada 30 min para detectar el vencimiento por HORA de eventos del día
+    // Cada 30 min: marca 'completado' lo ejecutado y 'vencido' lo que no subió informe
     console.log('🔄 Ejecutando cron: marcarEventosVencidos');
     marcarEventosVencidos();
   });
@@ -143,7 +180,7 @@ const iniciarCronJobs = async () => {
   });
 
   console.log('✅ Cron jobs configurados:');
-  console.log('   - Marcar vencidos (fecha u hora pasada): cada 30 minutos');
+  console.log('   - Completar/vencer eventos ejecutados: cada 30 minutos');
   console.log('   - Limpiar antiguos: Domingos a 03:00');
 };
 

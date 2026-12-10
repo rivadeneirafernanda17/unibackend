@@ -1475,7 +1475,7 @@ const getEventosVencidos = asyncHandler(async (req, res) => {
     if (userRole === 'admin' || userRole === 'daf') {
       eventos = await Evento.findAll({
         where: { 
-          [Op.or]: [{ estado: 'aprobado' }, { estado: 'pendiente' }],
+          [Op.or]: [{ estado: 'vencido' }, { estado: 'aprobado' }, { estado: 'pendiente' }],
           fechaevento: { [Op.lt]: hoy }
         },
         attributes: { include: ['idfase', 'razon_rechazo'] },
