@@ -20,6 +20,7 @@ const  {
   //getEventosPendientesPorArea
   } = require('../controllers/proyectoController.js');
 const { registrarEventoEstudiante } = require('../controllers/estudiantesController.js');
+const { getMiTicket, registrarCheckin, getAsistencia } = require('../controllers/asistenciaController.js');
 const {enviarNotificacionTelegram} = require('../controllers/botController.js');
 const  {protect,authorize,protect1} = require('../middleware/authMiddleware.js');
 const { getInformeEvento,guardarInformeEvento } = require('../controllers/informeEventoController.js');
@@ -56,6 +57,9 @@ router.get('/:id', protect, getEventoById);
 router.get('/:id/informe', protect, getInformeEvento);
 router.post('/:id/informe', protect, guardarInformeEvento);
 router.post('/:id/registrar', protect, registrarEventoEstudiante);
+router.get('/:id/mi-ticket', protect, getMiTicket);
+router.post('/:id/checkin', protect, registrarCheckin);
+router.get('/:id/asistencia', protect, getAsistencia);
 //router.get('/mios/aprobados',protect, getAprobados);
 
 

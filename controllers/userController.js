@@ -116,11 +116,25 @@ const createUser = asyncHandler(async (req, res) => {
   
 });
 
+const estaHabilitado = (h) => h === true || h === 'true' || h === 1 || h === '1';
+
+// El JOIN automático con Daf falla por mismatch de tipos (daf.idusuario es varchar en BD).
+// Consultamos nivelAcceso aparte y lo unimos en memoria.
+const getNivelesDaf = async (Daf) => {
+  const mapa = {};
+  try {
+    const dafs = await Daf.findAll({ attributes: ['idusuario', 'nivelAcceso'] });
+    dafs.forEach((d) => { mapa[String(d.idusuario)] = d.nivelAcceso; });
+  } catch (e) {
+    console.warn('No se pudo cargar nivelAcceso de DAF:', e.message);
+  }
+  return mapa;
+};
+
 const getAllUsers = asyncHandler(async (req, res) => {
   const models = getModels();
   const {User,Academico, Carrera, Daf} = models;
   const users = await User.findAll({
-    where:{ habilitado:'true' },
      include: [
     {
       model: Academico,
@@ -131,33 +145,42 @@ const getAllUsers = asyncHandler(async (req, res) => {
         attributes: ['nombreCarrera'] // Solo el nombre de la carrera
       }],
        attributes: []
-    },
-    {
-      model: Daf,
-      as: 'daf',
-      attributes: ['nivelAcceso'] // Nivel de acceso para usuarios con rol DAF
     }
   ],
   attributes: { exclude: ['contrasenia'] } // Excluye la contraseña por seguridad
 });
-  res.status(200).json(users);
+
+  const nivelesPorUsuario = await getNivelesDaf(Daf);
+
+  const result = users
+    .filter((u) => estaHabilitado(u.habilitado))
+    .map((u) => {
+      const plain = u.toJSON();
+      const nivel = nivelesPorUsuario[String(u.idusuario)];
+      plain.daf = nivel !== undefined ? { nivelAcceso: nivel } : null;
+      return plain;
+    });
+
+  res.status(200).json(result);
 });
 const getUsersDaf = asyncHandler(async (req, res) => {
   const models = getModels();
   const { User,Daf } = models;
   const usersDaf = await User.findAll({
     where: { role: 'daf' }, // Filtra por usuarios con rol 'daf'
-    include: [
-      {
-        model: Daf,
-        as: 'daf', // Asegúrate de que este alias coincida con tu asociación
-        attributes: ['nivelAcceso'] // Solo traer el nivel de acceso
-      }
-    ],
     attributes: { exclude: ['contrasenia'] } // Excluye la contraseña por seguridad
   });
 
-  res.status(200).json(usersDaf);
+  const nivelesPorUsuario = await getNivelesDaf(Daf);
+
+  const result = usersDaf.map((u) => {
+    const plain = u.toJSON();
+    const nivel = nivelesPorUsuario[String(u.idusuario)];
+    plain.daf = nivel !== undefined ? { nivelAcceso: nivel } : null;
+    return plain;
+  });
+
+  res.status(200).json(result);
 })
 const getCarrera= asyncHandler(async (req,res)=>{
   try {
