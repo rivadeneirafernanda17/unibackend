@@ -1,18 +1,8 @@
 const { getModels } = require('../models/index.js');
 
-// Casteo SEGURO de columna texto (formato ISO) a timestamp.
-// Las columnas de fecha de la BD son character varying: esto evita que
-// valores NULL/vac�os o no-parseables rompan los queries.
 const safeDate = (col) =>
   `CASE WHEN NULLIF(TRIM(${col}),'') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN NULLIF(TRIM(${col}),'')::timestamp END`;
 
-// Construye fragmentos SQL de filtro opcionales sobre la tabla `evento e`:
-// � rango de fechas (desde/hasta -> fechaevento)
-// � facultad del creador (facultad_id -> academico de origen)
-// � tipo de evento (tipo -> evento_tipos)
-// � usuario logueado: los acad�micos solo ven sus propios eventos; admin/DAF
-//   pueden adem�s filtrar por un idacademico concreto (q.idacademico).
-// Devuelve { where, replacements }; `where` empieza con WHERE o est� vac�o.
 const filtros = async (q, user) => {
   const reemplazos = {};
   const condiciones = [];

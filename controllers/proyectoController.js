@@ -2520,6 +2520,4 @@ module.exports ={
   estudiantesInscritosEnEvento,
   getEventosVencidos,
   finalizarInformeEvento
-
-    
-}
+    }
