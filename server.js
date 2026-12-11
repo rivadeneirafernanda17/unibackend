@@ -46,11 +46,17 @@ app.use(cors({
 }));
 const io = new Server(server, {
   cors: {
-    origin: '*',
-    methods: ['GET', 'POST']
+    origin: ['https://unifrontend-production-d3a30d9c.up.railway.app', 'http://localhost:3000'],
+    methods: ['GET', 'POST'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept'],
+    credentials: true
   },
   allowEIO3: true,
   transports: ['polling', 'websocket'],
+  // Agregar esta línea para incluir credentials en el handshake
+  extraHeaders: (origin, callback) => {
+    callback(null, { 'Access-Control-Allow-Credentials': true });
+  },
   // 🔧 IMPORTANTE para Railway/Heroku
   pingTimeout: 60000,
   pingInterval: 25000,
