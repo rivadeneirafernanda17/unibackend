@@ -240,14 +240,23 @@ function dibujarRecursosEnSVG(svg, recursos) {
     let extra = '';
 
     // ── Pantallas / proyectores (frente del salón) ───────────────────────
-    if (pantallas.length > 0) {
+        // -- Pantallas / proyectores (frente del salon) --
+    const nPantallas = Math.min(pantallas.reduce((acc, r) => acc + (parseInt(r.cantidad) || 1), 0), 4);
+    if (nPantallas > 0) {
         extra += '<g id="rec-pantalla">';
-        extra += '<rect x="196" y="52" width="108" height="62" rx="3" fill="#1e293b"/>';
-        extra += '<rect x="200" y="56" width="100" height="56" rx="2" fill="#60a5fa"/>';
-        extra += '<circle cx="250" cy="84" r="15" fill="none" stroke="#bfdbfe" stroke-width="2"/>';
-        extra += '<text x="250" y="120" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#475569">Pantalla</text>';
+        const w = 108, h = 62, gap = 16;
+        const totalW = nPantallas * w + (nPantallas - 1) * gap;
+        const startX = 250 - totalW / 2;
+        for (let i = 0; i < nPantallas; i++) {
+            const x = startX + i * (w + gap);
+            extra += `<rect x="${x}" y="52" width="${w}" height="${h}" rx="3" fill="#1e293b"/>`;
+            extra += `<rect x="${x + 4}" y="56" width="100" height="56" rx="2" fill="#60a5fa"/>`;
+            extra += `<circle cx="${x + 54}" cy="84" r="15" fill="none" stroke="#bfdbfe" stroke-width="2"/>`;
+        }
+        extra += `<text x="250" y="120" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#475569">Pantalla${nPantallas > 1 ? 's' : ''} (${nPantallas})</text>`;
         extra += '</g>';
     }
+
 
     // ── Sonido / parlantes (esquinas traseras) ───────────────────────────
     const nSonido = Math.min(Math.max(sonido.reduce((acc, r) => acc + (parseInt(r.cantidad) || 1), 0), 0), 4);
@@ -314,30 +323,41 @@ function dibujarRecursosEnSVG(svg, recursos) {
     // ── Tecnológico sin ícono específico (ej: router, extensión, cables):
     //    franja de íconos genéricos arriba a la derecha, para que no
     //    desaparezcan del plano solo porque el nombre no calzó con ningún
-    //    patrón conocido. ───────────────────────────────────────────────
+    // -- Tecnologico generico (sin icono especifico): respeta cantidad --
     if (tecnologicoGenerico.length > 0) {
         let draw = '';
-        tecnologicoGenerico.slice(0, 6).forEach((r, i) => {
-            const x = 372 + (i % 3) * 24;
-            const y = 40 + Math.floor(i / 3) * 20;
-            draw += `<rect x="${x}" y="${y}" width="16" height="12" rx="2" fill="#0891b2"/>`;
-            draw += `<circle cx="${x + 8}" cy="${y + 6}" r="3" fill="#a5f3fc"/>`;
-        });
+        let idx = 0;
+        for (const r of tecnologicoGenerico) {
+            const n = Math.min(parseInt(r.cantidad) || 1, 6);
+            for (let k = 0; k < n && idx < 6; k++) {
+                const x = 372 + (idx % 3) * 24;
+                const y = 40 + Math.floor(idx / 3) * 20;
+                draw += `<rect x="${x}" y="${y}" width="16" height="12" rx="2" fill="#0891b2"/>`;
+                draw += `<circle cx="${x + 8}" cy="${y + 6}" r="3" fill="#a5f3fc"/>`;
+                idx++;
+            }
+        }
         extra += `<g id="rec-tecnologico">${draw}</g>`;
     }
 
     // ── Mobiliario sin ícono específico (ej: biombos, atriles, tarimas):
-    //    franja de íconos genéricos abajo a la izquierda. ────────────────
+    // -- Mobiliario generico (sin icono especifico): respeta cantidad --
     if (mobiliarioGenerico.length > 0) {
         let draw = '';
-        mobiliarioGenerico.slice(0, 6).forEach((r, i) => {
-            const x = 14 + (i % 3) * 24;
-            const y = 356 + Math.floor(i / 3) * 18;
-            draw += `<rect x="${x}" y="${y}" width="16" height="12" rx="2" fill="#78350f"/>`;
-            draw += `<rect x="${x + 2}" y="${y + 2}" width="12" height="8" rx="1" fill="#d97706"/>`;
-        });
+        let idx = 0;
+        for (const r of mobiliarioGenerico) {
+            const n = Math.min(parseInt(r.cantidad) || 1, 6);
+            for (let k = 0; k < n && idx < 6; k++) {
+                const x = 14 + (idx % 3) * 24;
+                const y = 356 + Math.floor(idx / 3) * 18;
+                draw += `<rect x="${x}" y="${y}" width="16" height="12" rx="2" fill="#78350f"/>`;
+                draw += `<rect x="${x + 2}" y="${y + 2}" width="12" height="8" rx="1" fill="#d97706"/>`;
+                idx++;
+            }
+        }
         extra += `<g id="rec-mobiliario">${draw}</g>`;
     }
+
 
     // ── Leyenda de recursos en la parte inferior (incluye TODOS los
     //    recursos seleccionados, tengan o no ícono propio en el plano) ───
