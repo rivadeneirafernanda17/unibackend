@@ -61,7 +61,7 @@ const puedeAccederAEvento = async (eventoId, userId) => {
   if (Number.isNaN(id)) return false;
 
   const { getModels } = require('../models');
-  const { Comite, Evento } = getModels();
+  const { Comite, Evento, Academico } = getModels();
 
   const [esMiembroComite, evento] = await Promise.all([
     Comite.findOne({ where: { idevento: id, idusuario: userId } }),
@@ -69,7 +69,15 @@ const puedeAccederAEvento = async (eventoId, userId) => {
   ]);
 
   if (esMiembroComite) return true;
-  return !!evento && parseInt(evento.idacademico, 10) === Number(userId);
+  if (!evento || !evento.idacademico) return false;
+
+  // Evento.idacademico referencia academico.idacademico (no siempre el idusuario)
+  if (parseInt(evento.idacademico, 10) === Number(userId)) return true;
+  const academico = await Academico.findOne({
+    where: { idacademico: evento.idacademico },
+    attributes: ['idusuario']
+  });
+  return !!academico && parseInt(academico.idusuario, 10) === Number(userId);
 };
 
 // Trae los últimos `limite` mensajes en orden cronológico. Con un LIMIT en SQL
