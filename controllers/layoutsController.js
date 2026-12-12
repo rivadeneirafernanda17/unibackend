@@ -116,7 +116,10 @@ const generarLayoutIA = asyncHandler(async (req, res) => {
       });
     }
 
-    const layoutsDir = path.join(__dirname, '..', 'uploads', 'layouts');
+    const uploadsBase = process.env.UPLOADS_DIR
+      ? path.resolve(process.env.UPLOADS_DIR)
+      : path.join(__dirname, '..', 'uploads');
+    const layoutsDir = path.join(uploadsBase, 'layouts');
     if (!fs.existsSync(layoutsDir)) fs.mkdirSync(layoutsDir, { recursive: true });
 
     const filename = `layout.svg`;
@@ -498,7 +501,10 @@ const eliminarLayout = asyncHandler(async (req, res) => {
       return res.status(404).json({ success: false, message: 'Layout no encontrado' });
     }
 
-    const filePath = path.join(__dirname, '..', 'uploads', layout.url_imagen);
+    const uploadsBase = process.env.UPLOADS_DIR
+      ? path.resolve(process.env.UPLOADS_DIR)
+      : path.join(__dirname, '..', 'uploads');
+    const filePath = path.join(uploadsBase, layout.url_imagen);
     fs.unlink(filePath, (err) => {
       if (err) console.warn('⚠️ No se pudo borrar el archivo físico:', err.message);
     });

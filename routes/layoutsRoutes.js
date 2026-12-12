@@ -7,8 +7,10 @@ const { crearLayout, obtenerLayouts, eliminarLayout, generarLayoutIA } = require
 const { protect } = require('../middleware/authMiddleware');
 
 // 📂 Crear carpeta uploads/layouts si no existe
-const uploadsBase = path.join(__dirname, '..', 'uploads');
-const layoutsDir = path.join(__dirname, '..', 'uploads', 'layouts');
+const uploadsBase = process.env.UPLOADS_DIR
+  ? path.resolve(process.env.UPLOADS_DIR)
+  : path.join(__dirname, '..', 'uploads');
+const layoutsDir = path.join(uploadsBase, 'layouts');
 
 if (!fs.existsSync(uploadsBase)) fs.mkdirSync(uploadsBase, { recursive: true });
 if (!fs.existsSync(layoutsDir)) fs.mkdirSync(layoutsDir, { recursive: true });

@@ -21,6 +21,10 @@ console.log('🔍 [DEBUG] FRONTEND_PATH:', FRONTEND_PATH);*/
 const fs = require('fs');
 const FRONTEND_PATH = process.env.FRONTEND_STATIC_PATH || null;
 const frontendExists = FRONTEND_PATH ? fs.existsSync(FRONTEND_PATH) : false;
+const UPLOADS_DIR = process.env.UPLOADS_DIR
+  ? path.resolve(process.env.UPLOADS_DIR)
+  : path.join(__dirname, 'uploads');
+if (!fs.existsSync(UPLOADS_DIR)) fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 console.log('🔍 [DEBUG] FRONTEND_PATH:', FRONTEND_PATH, '| Existe:', frontendExists);
 
 const whitelist = [
@@ -78,7 +82,7 @@ app.use('/uploads', (req, res, next) => {
 });
 
 // Servir archivos estáticos con headers adecuados
-app.use('/uploads', express.static(path.join(__dirname, 'uploads'), {
+app.use('/uploads', express.static(UPLOADS_DIR, {
   setHeaders: (res, filePath) => {
     if (filePath.endsWith('.svg')) {
       res.set('Content-Type', 'image/svg+xml');
