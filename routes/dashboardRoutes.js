@@ -10,5 +10,5 @@ router.get('/mensual', protect, getMensualStats);
 // Rutas para académicos (datos personales)
 router.get('/my-stats', protect, authorize(['academico']), getMyDashboardStats);
 router.get('/my-historical', protect, authorize(['academico']), getMyHistoricalData); 
-router.get('/my-committee-events', protect, authorize(['academico']), getMyCommitteeEvents);
+router.get('/my-committee-events', protect, getMyCommitteeEvents);
 module.exports = router;
