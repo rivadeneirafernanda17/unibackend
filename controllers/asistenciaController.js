@@ -47,6 +47,11 @@ const getMiTicket = asyncHandler(async (req, res) => {
     return res.status(404).json({ message: 'Perfil de estudiante no encontrado' });
   }
 
+  const idestudiante = estudiante.idEstudiante ?? estudiante.idestudiante;
+  if (!idestudiante) {
+    return res.status(404).json({ message: 'Perfil de estudiante inválido' });
+  }
+
   const evento = await Evento.findByPk(idevento);
   if (!evento) {
     return res.status(404).json({ message: 'Evento no encontrado' });
@@ -57,7 +62,7 @@ const getMiTicket = asyncHandler(async (req, res) => {
      WHERE idevento = :idevento AND idestudiante = :idestudiante
      LIMIT 1`,
     {
-      replacements: { idevento, idestudiante: estudiante.idEstudiante },
+      replacements: { idevento, idestudiante },
       type: QueryTypes.SELECT,
     }
   );
@@ -66,24 +71,29 @@ const getMiTicket = asyncHandler(async (req, res) => {
     return res.status(403).json({ message: 'No estás inscrito en este evento' });
   }
 
-  await ensureCheckinColumn(models.sequelize);
-
-  const checkin = await models.sequelize.query(
-    `SELECT checkin_at FROM evento_inscripciones
-     WHERE idevento = :idevento AND idestudiante = :idestudiante
-     LIMIT 1`,
-    {
-      replacements: { idevento, idestudiante: estudiante.idEstudiante },
-      type: QueryTypes.SELECT,
-    }
-  );
+  let checkinAt = null;
+  try {
+    await ensureCheckinColumn(models.sequelize);
+    const checkin = await models.sequelize.query(
+      `SELECT checkin_at FROM evento_inscripciones
+       WHERE idevento = :idevento AND idestudiante = :idestudiante
+       LIMIT 1`,
+      {
+        replacements: { idevento, idestudiante },
+        type: QueryTypes.SELECT,
+      }
+    );
+    checkinAt = checkin[0]?.checkin_at || null;
+  } catch (e) {
+    console.error('[mi-ticket] No se pudo leer checkin_at:', e.message);
+  }
 
   return res.json({
-    token: firmarTicket(idevento, estudiante.idEstudiante),
+    token: firmarTicket(idevento, idestudiante),
     idevento,
-    idestudiante: estudiante.idEstudiante,
+    idestudiante,
     codigoestudiante: estudiante.codigoestudiante || null,
-    checkin_at: checkin[0]?.checkin_at || null,
+    checkin_at: checkinAt,
     evento: {
       idevento,
       nombreevento: evento.nombreevento,
