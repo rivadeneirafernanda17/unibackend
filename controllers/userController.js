@@ -956,6 +956,35 @@ const getUserMe = asyncHandler(async (req, res) => {
     res.status(500).json({ message: 'Error del servidor', error: error.message });
   }
 });
+const changeMyPassword = asyncHandler(async (req, res) => {
+  const currentPassword = req.body.currentPassword ?? req.body.passwordActual ?? req.body.current_password;
+  const newPassword = req.body.newPassword ?? req.body.nuevaContrasenia ?? req.body.new_password;
+
+  if (!currentPassword || !newPassword) {
+    return res.status(400).json({ message: 'Contrase?a actual y nueva contrase?a son requeridas.' });
+  }
+  if (String(newPassword).length < 6) {
+    return res.status(400).json({ message: 'La nueva contrase?a debe tener al menos 6 caracteres.' });
+  }
+
+  const models = getModels();
+  const { User } = models;
+  const user = await User.findByPk(req.user.idusuario);
+  if (!user) {
+    return res.status(404).json({ message: 'Usuario no encontrado.' });
+  }
+
+  const isMatch = await user.matchPassword(String(currentPassword));
+  if (!isMatch) {
+    return res.status(400).json({ message: 'La contrase?a actual es incorrecta.' });
+  }
+
+  user.contrasenia = String(newPassword);
+  await user.save();
+
+  res.json({ message: 'Contrase?a actualizada correctamente.' });
+});
+
 module.exports = {
   createUser,
   getAllUsers,  
