@@ -243,47 +243,76 @@ const createEvento = async (req, res) => {
     console.log('✅ Resultados insertados');
 
      if (Array.isArray(data.recursos_existentes) && data.recursos_existentes.length > 0) {
-      const recursosData = data.recursos_existentes.map(r => [
-        nuevoEventoId,
-        r.idrecurso || r.id, // Extrae solo el ID numérico
-        Math.max(1, parseInt(r.cantidad, 10) || 1)
-      ]);
-
       const [cantidadCol] = await sequelize.query(
         `SELECT column_name FROM information_schema.columns WHERE table_name = 'evento_recurso' AND column_name = 'cantidad' LIMIT 1`,
         { transaction: t, type: sequelize.QueryTypes.SELECT }
       );
       const hasCantidadCol = !!cantidadCol;
 
-      if (hasCantidadCol) {
-        await sequelize.query(
-          `INSERT INTO evento_recurso (idevento, idrecurso, cantidad) VALUES ${recursosData.map(() => '(?, ?, ?)').join(', ')}`,
-          { replacements: recursosData.flat(), transaction: t }
-        );
-      } else {
-        await sequelize.query(
-          `INSERT INTO evento_recurso (idevento, idrecurso) VALUES ${recursosData.map(() => '(?, ?)').join(', ')}`,
-          { replacements: recursosData.map(([idevento, idrecurso]) => [idevento, idrecurso]).flat(), transaction: t }
-        );
-      }
-      console.log('✅ Recursos existentes vinculados:', data.recursos_existentes.length);
-    }
+      for (const r of data.recursos_existentes) {
+        const idrecurso = parseInt(r.idrecurso || r.id, 10);
+        const cantidad = Math.max(1, parseInt(r.cantidad, 10) || 1);
+        if (!idrecurso) continue;
 
-    if (Array.isArray(data.recursos_nuevos) && data.recursos_nuevos.length > 0) {
-      for (const recurso of data.recursos_nuevos) {
-        const [result] = await sequelize.query(
-          'INSERT INTO recurso (nombre_recurso, recurso_tipo, cantidad, habilitado) VALUES (?, ?, ?, ?) RETURNING idrecurso',
-          { replacements: [recurso.nombre_recurso, recurso.recurso_tipo, recurso.cantidad || 1, true], transaction: t }
+        const [stockRows] = await sequelize.query(
+          `SELECT cantidad, nombre_recurso FROM recurso WHERE idrecurso = ?`,
+          { replacements: [idrecurso], transaction: t }
         );
-        const nuevoIdRecurso = result[0]?.idrecurso;
-        if (nuevoIdRecurso) {
+        const stock = parseInt(stockRows[0]?.cantidad, 10) || 0;
+        if (stock < cantidad) {
+          throw new Error(`Stock insuficiente para "${stockRows[0]?.nombre_recurso || 'recurso'}" (disponible: ${stock}, solicitado: ${cantidad})`);
+        }
+
+        await sequelize.query(
+          `UPDATE recurso SET cantidad = cantidad - ? WHERE idrecurso = ?`,
+          { replacements: [cantidad, idrecurso], transaction: t }
+        );
+
+        if (hasCantidadCol) {
           await sequelize.query(
-            'INSERT INTO evento_recurso (idevento, idrecurso) VALUES (?, ?)',
-            { replacements: [nuevoEventoId, nuevoIdRecurso], transaction: t }
+            `INSERT INTO evento_recurso (idevento, idrecurso, cantidad) VALUES (?, ?, ?)`,
+            { replacements: [nuevoEventoId, idrecurso, cantidad], transaction: t }
+          );
+        } else {
+          await sequelize.query(
+            `INSERT INTO evento_recurso (idevento, idrecurso) VALUES (?, ?)`,
+            { replacements: [nuevoEventoId, idrecurso], transaction: t }
           );
         }
       }
-      console.log('✅ Recursos nuevos creados:', data.recursos_nuevos.length);
+      console.log('Recursos existentes vinculados y descontados:', data.recursos_existentes.length);
+    }
+
+    if (Array.isArray(data.recursos_nuevos) && data.recursos_nuevos.length > 0) {
+      const [cantidadCol] = await sequelize.query(
+        `SELECT column_name FROM information_schema.columns WHERE table_name = 'evento_recurso' AND column_name = 'cantidad' LIMIT 1`,
+        { transaction: t, type: sequelize.QueryTypes.SELECT }
+      );
+      const hasCantidadCol = !!cantidadCol;
+
+      for (const recurso of data.recursos_nuevos) {
+        const cantidad = Math.max(1, parseInt(recurso.cantidad, 10) || 1);
+        // se crea el recurso con stock 0 porque queda asignado al evento
+        const [result] = await sequelize.query(
+          'INSERT INTO recurso (nombre_recurso, recurso_tipo, cantidad, habilitado) VALUES (?, ?, ?, ?) RETURNING idrecurso',
+          { replacements: [recurso.nombre_recurso, recurso.recurso_tipo, 0, true], transaction: t }
+        );
+        const nuevoIdRecurso = result[0]?.idrecurso;
+        if (nuevoIdRecurso) {
+          if (hasCantidadCol) {
+            await sequelize.query(
+              'INSERT INTO evento_recurso (idevento, idrecurso, cantidad) VALUES (?, ?, ?)',
+              { replacements: [nuevoEventoId, nuevoIdRecurso, cantidad], transaction: t }
+            );
+          } else {
+            await sequelize.query(
+              'INSERT INTO evento_recurso (idevento, idrecurso) VALUES (?, ?)',
+              { replacements: [nuevoEventoId, nuevoIdRecurso], transaction: t }
+            );
+          }
+        }
+      }
+      console.log('Recursos nuevos creados y asignados:', data.recursos_nuevos.length);
     }
 
     // 11. INSERTAR PRESUPUESTO
@@ -983,13 +1012,37 @@ const deleteEvento = async (req, res) => {
     }
 
     const razonRechazo = req.body.razon_rechazo || 'Sin motivo especificado';
-
-    // ✅ ACTUALIZACIÓN SEGURA: Solo modifica estas columnas, NUNCA elimina el registro
-    await evento.update({
-      estado: 'rechazado',
-      fecha_rechazo: new Date(),
-      razon_rechazo: razonRechazo
-    });
+    // Reponer stock y rechazar (no elimina registro)
+    const t = await sequelize.transaction();
+    try {
+      const [cantidadCol] = await sequelize.query(
+        `SELECT column_name FROM information_schema.columns WHERE table_name = 'evento_recurso' AND column_name = 'cantidad' LIMIT 1`,
+        { transaction: t, type: sequelize.QueryTypes.SELECT }
+      );
+      const hasCantidadCol = !!cantidadCol;
+      const [prevRows] = await sequelize.query(
+        hasCantidadCol
+          ? `SELECT idrecurso, cantidad FROM evento_recurso WHERE idevento = ?`
+          : `SELECT idrecurso FROM evento_recurso WHERE idevento = ?`,
+        { replacements: [id], transaction: t }
+      );
+      for (const prev of prevRows) {
+        // solo reponer cuando hay cantidad registrada (evita inflar stock legado)
+        const cant = hasCantidadCol ? (parseInt(prev.cantidad, 10) || 0) : 0;
+        if (cant > 0) {
+          await sequelize.query(
+            `UPDATE recurso SET cantidad = cantidad + ? WHERE idrecurso = ?`,
+            { replacements: [cant, prev.idrecurso], transaction: t }
+          );
+        }
+      }
+      await sequelize.query(`DELETE FROM evento_recurso WHERE idevento = ?`, { replacements: [id], transaction: t });
+      await evento.update({ estado: 'rechazado', fecha_rechazo: new Date(), razon_rechazo: razonRechazo }, { transaction: t });
+      await t.commit();
+    } catch (e) {
+      await t.rollback();
+      throw e;
+    }
 
     // ✅ NOTIFICACIÓN AL USUARIO
     if (evento.idacademico) {
@@ -1096,6 +1149,7 @@ const aprobarEvento = async (req, res) => {
 };
 
 const rechazarEvento = async (req, res) => {
+  const t0 = null;
   try {
     const  idevento = req.params.id || req.params.idevento || req.body.id || req.body.idevento;
     if (!idevento) {
@@ -1103,6 +1157,7 @@ const rechazarEvento = async (req, res) => {
     }
   const models = getModels();
   const { Evento, Academico, User } = models;
+  const sequelize = models.sequelize;
 
     const evento = await Evento.findByPk(idevento, {
       include: [
@@ -1132,11 +1187,43 @@ const rechazarEvento = async (req, res) => {
       : new Date(new Date().getTime() - (new Date().getTimezoneOffset() * 60000)).toISOString().split('T')[0];
 
 
-    await evento.update({
-      estado: 'rechazado',
-      fecha_rechazo: fechaRechazo,
-      razon_rechazo: razonRechazo
-    });
+    // Reponer stock de recursos asignados al evento
+    const t = await sequelize.transaction();
+    try {
+      const [cantidadCol] = await sequelize.query(
+        `SELECT column_name FROM information_schema.columns WHERE table_name = 'evento_recurso' AND column_name = 'cantidad' LIMIT 1`,
+        { transaction: t, type: sequelize.QueryTypes.SELECT }
+      );
+      const hasCantidadCol = !!cantidadCol;
+      const [prevRows] = await sequelize.query(
+        hasCantidadCol
+          ? `SELECT idrecurso, cantidad FROM evento_recurso WHERE idevento = ?`
+          : `SELECT idrecurso FROM evento_recurso WHERE idevento = ?`,
+        { replacements: [idevento], transaction: t }
+      );
+      for (const prev of prevRows) {
+        // solo reponer cuando hay cantidad registrada (evita inflar stock legado)
+        const cant = hasCantidadCol ? (parseInt(prev.cantidad, 10) || 0) : 0;
+        if (cant > 0) {
+          await sequelize.query(
+            `UPDATE recurso SET cantidad = cantidad + ? WHERE idrecurso = ?`,
+            { replacements: [cant, prev.idrecurso], transaction: t }
+          );
+        }
+      }
+      await sequelize.query(`DELETE FROM evento_recurso WHERE idevento = ?`, { replacements: [idevento], transaction: t });
+
+      await evento.update({
+        estado: 'rechazado',
+        fecha_rechazo: fechaRechazo,
+        razon_rechazo: razonRechazo
+      }, { transaction: t });
+
+      await t.commit();
+    } catch (e) {
+      await t.rollback();
+      throw e;
+    }
 
     await enviarNotificacionTelegram({ idevento }, 'rechazado').catch(err => {
       console.warn('⚠️ Error en notificación Telegram:', err.message);

@@ -831,11 +831,34 @@ const deleteEvento = asyncHandler(async (req, res) => {
     }
 
     // ✅ Usa las columnas exactas que tiene tu tabla
+    // Reponer stock de recursos asignados
+    const [cantidadCol] = await sequelize.query(
+      `SELECT column_name FROM information_schema.columns WHERE table_name = 'evento_recurso' AND column_name = 'cantidad' LIMIT 1`,
+      { transaction: t, type: sequelize.QueryTypes.SELECT }
+    );
+    const hasCantidadCol = !!cantidadCol;
+    const [prevRows] = await sequelize.query(
+      hasCantidadCol
+        ? `SELECT idrecurso, cantidad FROM evento_recurso WHERE idevento = ?`
+        : `SELECT idrecurso FROM evento_recurso WHERE idevento = ?`,
+      { replacements: [id], transaction: t }
+    );
+    for (const prev of prevRows) {
+      const cant = hasCantidadCol ? (parseInt(prev.cantidad, 10) || 0) : 1;
+      if (cant > 0) {
+        await sequelize.query(
+          `UPDATE recurso SET cantidad = cantidad + ? WHERE idrecurso = ?`,
+          { replacements: [cant, prev.idrecurso], transaction: t }
+        );
+      }
+    }
+    await sequelize.query(`DELETE FROM evento_recurso WHERE idevento = ?`, { replacements: [id], transaction: t });
+
     await sequelize.query(
       `UPDATE evento 
        SET estado = 'rechazado',
            fecha_rechazo = NOW(),
-           razon_rechazo = ?,
+           razon_rechazo = ?
        WHERE idevento = ?`,
       { 
         replacements: [razon_rechazo || null, id], 
