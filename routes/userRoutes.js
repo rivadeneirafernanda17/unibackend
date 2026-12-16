@@ -19,7 +19,8 @@ const {
   getUserByEmail,
   getUsersDaf,
   getFacultades,
-  getUserMe
+  getUserMe,
+  changeMyPassword
   
 } = require('../controllers/userController.js');
 const router = express.Router();
@@ -35,6 +36,7 @@ router.use(protect);
 
 router.get('/me', getUserMe);
 router.put('/unlink-telegram', unlinkTelegram);
+router.put('/me/password', changeMyPassword);
 
 router.get('/comite', authorize(['admin', 'academico']), getComite);
 router.get('/email/:email', authorize(['admin']), getUserByEmail);

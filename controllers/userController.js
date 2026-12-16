@@ -976,5 +976,6 @@ module.exports = {
   getUserProfile,
   getUserByEmail,
   getUsersDaf,
-  getUserMe
+  getUserMe,
+  changeMyPassword
 };

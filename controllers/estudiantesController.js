@@ -286,15 +286,26 @@ const deleteEstudiante = asyncHandler(async (req, res) => {
   }
 });
 const registrarEventoEstudiante = asyncHandler(async (req, res) => {
-
   const models = getModels();
-  const { Estudiante, Evento } = models;
+  const { Estudiante, Evento, User } = models;
 
   const idevento = req.params.id;
+  const userId = req.user.idusuario;
+  const role = String(req.user.role || '').toLowerCase();
 
-  const estudiante = await Estudiante.findOne({ where: { idusuario: req.user.idusuario } });
+  if (!['student', 'externo', 'external'].includes(role)) {
+    return res.status(403).json({ error: 'Solo estudiantes o usuarios externos pueden inscribirse a eventos.' });
+  }
+
+  let estudiante = await Estudiante.findOne({ where: { idusuario: userId } });
   if (!estudiante) {
-    return res.status(404).json({ error: 'Perfil de estudiante no encontrado' });
+    const user = await User.findByPk(userId);
+    const facultadId = user?.facultad_id || 1;
+    estudiante = await Estudiante.create({
+      idusuario: userId,
+      facultad_id: facultadId,
+      nivelacceso: 5,
+    });
   }
 
   const evento = await Evento.findByPk(idevento);
