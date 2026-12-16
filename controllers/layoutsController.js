@@ -242,8 +242,7 @@ function dibujarRecursosEnSVG(svg, recursos) {
 
     let extra = '';
 
-    // ── Pantallas / proyectores (frente del salón) ───────────────────────
-        // -- Pantallas / proyectores (frente del salon) --
+    // -- Pantallas / proyectores (frente del salon) --
     const nPantallas = Math.min(pantallas.reduce((acc, r) => acc + (parseInt(r.cantidad) || 1), 0), 4);
     if (nPantallas > 0) {
         extra += '<g id="rec-pantalla">';
@@ -253,28 +252,29 @@ function dibujarRecursosEnSVG(svg, recursos) {
         for (let i = 0; i < nPantallas; i++) {
             const x = startX + i * (w + gap);
             extra += `<rect x="${x}" y="52" width="${w}" height="${h}" rx="3" fill="#1e293b"/>`;
-            extra += `<rect x="${x + 4}" y="56" width="100" height="56" rx="2" fill="#60a5fa"/>`;
-            extra += `<circle cx="${x + 54}" cy="84" r="15" fill="none" stroke="#bfdbfe" stroke-width="2"/>`;
+            extra += `<rect x="${x + 4}" y="56" width="${w - 8}" height="${h - 8}" rx="2" fill="#60a5fa"/>`;
+            extra += `<circle cx="${x + w/2}" cy="${52 + h/2}" r="15" fill="none" stroke="#bfdbfe" stroke-width="2"/>`;
         }
-        extra += `<text x="250" y="120" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#475569">Pantalla${nPantallas > 1 ? 's' : ''} (${nPantallas})</text>`;
+        extra += `<text x="250" y="128" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#475569">Pantalla${nPantallas > 1 ? 's' : ''} (${nPantallas})</text>`;
         extra += '</g>';
     }
 
-
-    // ── Sonido / parlantes (esquinas traseras) ───────────────────────────
+    // -- Sonido / parlantes --
     const nSonido = Math.min(Math.max(sonido.reduce((acc, r) => acc + (parseInt(r.cantidad) || 1), 0), 0), 4);
     if (nSonido > 0) {
         extra += '<g id="rec-sonido">';
         for (let i = 0; i < nSonido; i++) {
+            const x = i % 2 === 0 ? 30 : 456;
             const y = i < 2 ? 250 : 320;
-            extra += `<rect x="${i % 2 === 0 ? 30 : 456}" y="${y}" width="14" height="46" rx="3" fill="#312e81"/>`;
-            extra += `<circle cx="${i % 2 === 0 ? 37 : 463}" cy="${y + 16}" r="6" fill="#6366f1"/>`;
-            extra += `<circle cx="${i % 2 === 0 ? 37 : 463}" cy="${y + 34}" r="4" fill="#818cf8"/>`;
+            extra += `<rect x="${x}" y="${y}" width="14" height="46" rx="3" fill="#312e81"/>`;
+            extra += `<circle cx="${x + 7}" cy="${y + 16}" r="6" fill="#6366f1"/>`;
+            extra += `<circle cx="${x + 7}" cy="${y + 34}" r="4" fill="#818cf8"/>`;
         }
+        extra += `<text x="250" y="392" text-anchor="middle" font-family="sans-serif" font-size="8" fill="#6366f1">Sonido (${nSonido})</text>`;
         extra += '</g>';
     }
 
-    // ── Mesas (distribuidas en la zona central/despejada) ─────────────────
+    // -- Mesas --
     let mesasDraw = '';
     let mesaIdx = 0;
     for (const m of mesas) {
@@ -291,11 +291,9 @@ function dibujarRecursosEnSVG(svg, recursos) {
             mesaIdx++;
         }
     }
-    if (mesasDraw) {
-        extra += `<g id="rec-mesas">${mesasDraw}</g>`;
-    }
+    if (mesasDraw) extra += `<g id="rec-mesas">${mesasDraw}</g>`;
 
-    // ── Sillas / butacas (acompañan a las mesas) ─────────────────────────
+    // -- Sillas / butacas --
     const nSillas = Math.min(sillas.reduce((acc, r) => acc + (parseInt(r.cantidad) || 1), 0), 40);
     if (nSillas > 0) {
         let sillasDraw = '';
@@ -309,50 +307,52 @@ function dibujarRecursosEnSVG(svg, recursos) {
         extra += `<g id="rec-sillas">${sillasDraw}</g>`;
     }
 
-    // ── Vajilla (decoración sobre mesas) ──────────────────────────────────
-    if (vajilla.length > 0 && mesaIdx > 0) {
-        const nVajillas = vajilla.reduce((acc, r) => acc + (parseInt(r.cantidad) || 1), 0);
+    // -- Vajilla --
+    if (vajilla.length > 0) {
+        const nVajillas = Math.min(vajilla.reduce((acc, r) => acc + (parseInt(r.cantidad) || 1), 0), 24);
         let vajillaDraw = '';
-        for (let i = 0; i < Math.min(nVajillas, 24); i++) {
-            const mesaX = 130 + (i % 4) * 80;
-            const mesaY = 170 + Math.floor(i / 4) * 70;
-            const offsetX = (i % 3 - 1) * 6;
-            const offsetY = (Math.floor(i / 3) % 3 - 1) * 6;
-            vajillaDraw += `<circle cx="${mesaX + offsetX}" cy="${mesaY + offsetY}" r="3" fill="#f59e0b" stroke="#b45309"/>`;
+        for (let i = 0; i < nVajillas; i++) {
+            let vx, vy;
+            if (mesaIdx > 0) {
+                const mesaX = 130 + (i % 4) * 80;
+                const mesaY = 170 + Math.floor(i / 4) * 70;
+                vx = mesaX + ((i % 3) - 1) * 6;
+                vy = mesaY + (Math.floor(i / 3) % 3 - 1) * 6;
+            } else {
+                vx = 60 + (i % 10) * 40;
+                vy = 330 + Math.floor(i / 10) * 18;
+            }
+            vajillaDraw += `<circle cx="${vx}" cy="${vy}" r="4" fill="#f59e0b" stroke="#b45309"/>`;
         }
         extra += `<g id="rec-vajilla">${vajillaDraw}</g>`;
     }
 
-    // ── Tecnológico sin ícono específico (ej: router, extensión, cables):
-    //    franja de íconos genéricos arriba a la derecha, para que no
-    //    desaparezcan del plano solo porque el nombre no calzó con ningún
-    // -- Tecnologico generico (sin icono especifico): respeta cantidad --
+    // -- Tecnologico generico --
     if (tecnologicoGenerico.length > 0) {
         let draw = '';
         let idx = 0;
         for (const r of tecnologicoGenerico) {
             const n = Math.min(parseInt(r.cantidad) || 1, 6);
-            for (let k = 0; k < n && idx < 6; k++) {
-                const x = 372 + (idx % 3) * 24;
-                const y = 40 + Math.floor(idx / 3) * 20;
+            for (let k = 0; k < n && idx < 8; k++) {
+                const x = 372 + (idx % 4) * 24;
+                const y = 40 + Math.floor(idx / 4) * 20;
                 draw += `<rect x="${x}" y="${y}" width="16" height="12" rx="2" fill="#0891b2"/>`;
                 draw += `<circle cx="${x + 8}" cy="${y + 6}" r="3" fill="#a5f3fc"/>`;
                 idx++;
             }
         }
-        extra += `<g id="rec-tecnologico">${draw}</g>`;
+        extra += `<g id="rec-tecnologico">${draw}<text x="420" y="${40 + Math.ceil(Math.max(1,idx)/4)*20 + 10}" text-anchor="middle" font-family="sans-serif" font-size="8" fill="#0891b2">Tec.</text></g>`;
     }
 
-    // ── Mobiliario sin ícono específico (ej: biombos, atriles, tarimas):
-    // -- Mobiliario generico (sin icono especifico): respeta cantidad --
+    // -- Mobiliario generico --
     if (mobiliarioGenerico.length > 0) {
         let draw = '';
         let idx = 0;
         for (const r of mobiliarioGenerico) {
             const n = Math.min(parseInt(r.cantidad) || 1, 6);
-            for (let k = 0; k < n && idx < 6; k++) {
-                const x = 14 + (idx % 3) * 24;
-                const y = 356 + Math.floor(idx / 3) * 18;
+            for (let k = 0; k < n && idx < 8; k++) {
+                const x = 14 + (idx % 4) * 22;
+                const y = 350 + Math.floor(idx / 4) * 18;
                 draw += `<rect x="${x}" y="${y}" width="16" height="12" rx="2" fill="#78350f"/>`;
                 draw += `<rect x="${x + 2}" y="${y + 2}" width="12" height="8" rx="1" fill="#d97706"/>`;
                 idx++;
@@ -361,19 +361,36 @@ function dibujarRecursosEnSVG(svg, recursos) {
         extra += `<g id="rec-mobiliario">${draw}</g>`;
     }
 
+    // -- Otros (sin icono especifico): dibujar icono generico visible --
+    if (otro.length > 0) {
+        let draw = '';
+        let idx = 0;
+        for (const r of otro) {
+            const n = Math.min(parseInt(r.cantidad) || 1, 6);
+            for (let k = 0; k < n && idx < 8; k++) {
+                const x = 430 + (idx % 2) * 28;
+                const y = 150 + Math.floor(idx / 2) * 24;
+                draw += `<rect x="${x}" y="${y}" width="20" height="16" rx="3" fill="#64748b"/>`;
+                draw += `<text x="${x + 10}" y="${y + 11}" text-anchor="middle" font-family="sans-serif" font-size="8" fill="#fff">R</text>`;
+                idx++;
+            }
+        }
+        extra += `<g id="rec-otro">${draw}</g>`;
+    }
 
-    // ── Leyenda de recursos en la parte inferior (incluye TODOS los
-    //    recursos seleccionados, tengan o no ícono propio en el plano) ───
+    // -- Leyenda de recursos (siempre visible, no se corta) --
     const todos = [...pantallas, ...sonido, ...mesas, ...sillas, ...vajilla, ...tecnologicoGenerico, ...mobiliarioGenerico, ...otro];
     let leyenda = '';
     if (todos.length > 0) {
-        let lx = 14;
+        const items = todos.map(r => `${r.nombre_recurso} x${r.cantidad || 1}`);
+        // dos filas max
+        const line1 = items.slice(0, 4).join('  |  ');
+        const line2 = items.slice(4, 8).join('  |  ');
         leyenda += '<g id="rec-leyenda">';
-        todos.forEach(r => {
-            const label = `${r.nombre_recurso} ×${r.cantidad}`;
-            leyenda += `<text x="${lx}" y="392" font-family="sans-serif" font-size="8" fill="#64748b">${escapeXml(label)}</text>`;
-            lx += label.length * 5 + 6;
-        });
+        leyenda += '<rect x="8" y="372" width="484" height="26" rx="4" fill="#ffffff" fill-opacity="0.92" stroke="#e5e7eb"/>';
+        leyenda += `<text x="14" y="383" font-family="sans-serif" font-size="7.5" fill="#334155">${escapeXml(line1)}</text>`;
+        if (line2) leyenda += `<text x="14" y="394" font-family="sans-serif" font-size="7.5" fill="#334155">${escapeXml(line2)}</text>`;
+        if (items.length > 8) leyenda += `<text x="470" y="394" text-anchor="end" font-family="sans-serif" font-size="7" fill="#64748b">+${items.length - 8} mas</text>`;
         leyenda += '</g>';
     }
 
