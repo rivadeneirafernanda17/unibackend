@@ -245,17 +245,35 @@ function dibujarRecursosEnSVG(svg, recursos) {
     // -- Pantallas / proyectores (frente del salon) --
     const nPantallas = Math.min(pantallas.reduce((acc, r) => acc + (parseInt(r.cantidad) || 1), 0), 4);
     if (nPantallas > 0) {
+        const nombres = pantallas.map(r => (r.nombre_recurso || '').toLowerCase());
+        const esProyector = nombres.some(n => /proyector|proyec/.test(n));
+        const esPantalla = nombres.some(n => /pantalla|televisor|tv|monitor|led|lcd|plasma/.test(n));
+        const etiqueta = esProyector && !esPantalla ? (nPantallas > 1 ? 'Proyectores' : 'Proyector')
+            : (!esProyector && esPantalla ? (nPantallas > 1 ? 'Pantallas' : 'Pantalla')
+            : (nPantallas > 1 ? 'Pantallas/Proyectores' : 'Pantalla/Proyector'));
         extra += '<g id="rec-pantalla">';
         const w = 108, h = 62, gap = 16;
         const totalW = nPantallas * w + (nPantallas - 1) * gap;
         const startX = 250 - totalW / 2;
         for (let i = 0; i < nPantallas; i++) {
             const x = startX + i * (w + gap);
-            extra += `<rect x="${x}" y="52" width="${w}" height="${h}" rx="3" fill="#1e293b"/>`;
-            extra += `<rect x="${x + 4}" y="56" width="${w - 8}" height="${h - 8}" rx="2" fill="#60a5fa"/>`;
-            extra += `<circle cx="${x + w/2}" cy="${52 + h/2}" r="15" fill="none" stroke="#bfdbfe" stroke-width="2"/>`;
+            const nombreItem = (pantallas[Math.min(i, pantallas.length-1)]?.nombre_recurso || '').toLowerCase();
+            const itemEsProyector = /proyector|proyec/.test(nombreItem);
+            if (itemEsProyector) {
+                // proyector
+                extra += `<rect x="${x + 18}" y="62" width="72" height="40" rx="6" fill="#334155"/>`;
+                extra += `<circle cx="${x + 72}" cy="82" r="12" fill="#1e293b" stroke="#60a5fa" stroke-width="2"/>`;
+                extra += `<circle cx="${x + 72}" cy="82" r="6" fill="#93c5fd"/>`;
+                extra += `<rect x="${x + 28}" y="72" width="18" height="8" rx="2" fill="#64748b"/>`;
+                extra += `<polygon points="${x + 84},78 ${x + 120},60 ${x + 120},104 ${x + 84},86" fill="#bfdbfe" opacity="0.35"/>`;
+            } else {
+                // pantalla
+                extra += `<rect x="${x}" y="52" width="${w}" height="${h}" rx="3" fill="#1e293b"/>`;
+                extra += `<rect x="${x + 4}" y="56" width="${w - 8}" height="${h - 8}" rx="2" fill="#60a5fa"/>`;
+                extra += `<circle cx="${x + w/2}" cy="${52 + h/2}" r="15" fill="none" stroke="#bfdbfe" stroke-width="2"/>`;
+            }
         }
-        extra += `<text x="250" y="128" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#475569">Pantalla${nPantallas > 1 ? 's' : ''} (${nPantallas})</text>`;
+        extra += `<text x="250" y="128" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#475569">${etiqueta} (${nPantallas})</text>`;
         extra += '</g>';
     }
 
