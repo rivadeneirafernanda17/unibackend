@@ -17,6 +17,7 @@ const registerUser = async (req, res) => {
   const Carrera = models.Carrera;
   const Facultad = models.Facultad;
   const Estudiante = models.Estudiante;
+  const Externo = models.Externo;
   const {
     userName,
     nombre,
@@ -36,7 +37,7 @@ const registerUser = async (req, res) => {
   try {
     // 🔐 Seguridad: solo permitir roles asignables en registro público.
     // Nunca aceptar 'admin'/'daf' directamente desde el body.
-    const ROLES_PERMITIDOS = ['student', 'academico'];
+    const ROLES_PERMITIDOS = ['student', 'academico', 'externo'];
     if (role && !ROLES_PERMITIDOS.includes(role)) {
       return res.status(400).json({ message: `Rol '${role}' no permitido en el registro.` });
     }
@@ -128,6 +129,10 @@ if (role === 'academico' || role === 'student') {
       returning: true
     });
     console.log('USUARIO CREADO:', user.toJSON());
+
+    if (role === 'externo' && Externo) {
+      await Externo.create({ idusuario: user.idusuario });
+    }
 
     if (role === 'academico' && validatedCarreraId && validatedFacultadId) {
       console.log('ID del usuario:', user.idusuario);

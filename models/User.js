@@ -57,6 +57,8 @@ module.exports = (sequelize,DataTypes) => {
       validate: {
         isIn: [[
           'student',
+          'externo',
+          'external',
           'daf',
           'admin',
           'comunicacion',
