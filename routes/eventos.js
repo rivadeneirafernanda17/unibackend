@@ -31,6 +31,29 @@ router.use((req, res, next) => {
   next();
 });
 
+const soloEventoExternoPublico = async (req, res, next) => {
+  try {
+    const { Evento } = getModels();
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) return res.status(400).json({ message: 'ID de evento inválido' });
+    const evento = await Evento.findByPk(id);
+    const esExterno = evento && (
+      evento.evento_externo === true ||
+      evento.evento_externo === 'true' ||
+      evento.evento_externo === 1 ||
+      evento.evento_externo === '1'
+    );
+    if (!evento || evento.estado !== 'aprobado' || !esExterno) {
+      return res.status(404).json({ message: 'Evento externo no encontrado' });
+    }
+    next();
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
+  }
+};
+
+router.get('/publico/:id', soloEventoExternoPublico, getEventoById);
+
 router.get('/pendientes',protect, getEventosNoAprobados);
 router.get('/aprobados',protect, getEventosAprobados);
 router.get('/vencidos',protect, getEventosVencidos);
