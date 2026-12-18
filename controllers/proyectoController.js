@@ -805,8 +805,15 @@ const layout = layoutData[0] || null;
   }
 
 
+    const [inscritosRows] = await sequelize.query(
+      `SELECT COUNT(*)::int AS total FROM evento_inscripciones WHERE idevento = ?`,
+      { replacements: [eventIdNum] }
+    );
+    const inscritos = inscritosRows[0]?.total ?? 0;
+
     const eventoCompleto = {
       ...evento.toJSON(),
+      inscritos,
       actividadesPrevias: actividades.filter(a => a.tipo === 'Previa'),
       actividadesDurante: actividades.filter(a => a.tipo === 'Durante'),
       actividadesPost: actividades.filter(a => a.tipo === 'Posterior'),
